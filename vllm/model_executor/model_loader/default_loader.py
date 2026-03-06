@@ -319,3 +319,14 @@ class DefaultModelLoader(BaseModelLoader):
                     "Following weights were not initialized from "
                     f"checkpoint: {weights_not_loaded}"
                 )
+
+    #def prefetch_weights(self, model: nn.Module, model_config: ModelConfig) -> dict[str, torch.Tensor]:
+    #    return {name: w.cpu() for name, w in self.get_all_weights(model_config, model)}
+
+    def prefetch_weights(self, model: nn.Module, model_config: ModelConfig) -> dict[str, torch.Tensor]:
+        prefetched = {}
+        for name, w in self.get_all_weights(model_config, model):
+            # w is CPU already, but ensure contiguous + pin (pin_memory makes a copy)
+            w = w.contiguous().pin_memory()
+            prefetched[name] = w
+        return prefetched

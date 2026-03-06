@@ -49,6 +49,19 @@ async def is_sleeping(raw_request: Request):
     return JSONResponse(content={"is_sleeping": is_sleeping})
 
 
+@router.post("/prefetch")
+async def prefetch(raw_request: Request):
+    # TODO: Check if sleep level=2
+    await engine_client(raw_request).prefetch()
+    return Response(status_code=200)
+
+
+@router.post("/evict")
+async def defetch(raw_request: Request):
+    await engine_client(raw_request).evict()
+    return Response(status_code=200)
+
+
 def attach_router(app: FastAPI):
     if not envs.VLLM_SERVER_DEV_MODE:
         return

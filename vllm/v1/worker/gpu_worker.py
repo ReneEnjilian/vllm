@@ -159,6 +159,9 @@ class Worker(WorkerBase):
         ):
             self.model_runner.init_fp8_kv_scales()
 
+    def prefetch(self):
+        self.model_runner.prefetch()
+
     def _maybe_get_memory_pool_context(self, tag: str) -> AbstractContextManager:
         if self.vllm_config.model_config.enable_sleep_mode:
             from vllm.device_allocator.cumem import CuMemAllocator
@@ -293,6 +296,9 @@ class Worker(WorkerBase):
 
     def reload_weights(self) -> None:
         self.model_runner.reload_weights()
+
+    def reload_weights_from_prefetch(self) -> None:
+        self.model_runner.reload_weights_from_prefetch()
 
     @torch.inference_mode()
     def determine_available_memory(self) -> int:

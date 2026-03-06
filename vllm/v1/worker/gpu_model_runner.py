@@ -372,6 +372,8 @@ class GPUModelRunner(
         self.attn_groups: list[list[AttentionGroup]] = []
         # self.kv_cache_config: KVCacheConfig
 
+        # Initialize prefetched weights
+        self._prefetched_weights: dict[str, torch.Tensor] | None = None
         # mm_hash ->  encoder_output
         self.encoder_cache: dict[str, torch.Tensor] = {}
 
@@ -3755,6 +3757,32 @@ class GPUModelRunner(
         model_loader = get_model_loader(self.load_config)
         logger.info("Reloading weights inplace...")
         model_loader.load_weights(self.get_model(), model_config=self.model_config)
+
+    def reload_weights_from_prefetch(self) -> None:
+        assert self._prefetched_weights is not None, "No prefetched weights in RAM."
+        model = self.get_model()
+        # This will copy CPU->GPU via param.data.copy_(...)
+        logger.info("Reloading prefetched weights from RAM to GPU.")
+        time_before_reload = time.perf_counter()
+        model.load_weights(self._prefetched_weights.items())
+        time_after_prefetch = time.perf_counter()
+        logger.info("It took %.6f seconds to reload prefetched weights.",
+                    time_after_prefetch - time_before_reload,
+        )
+        # free RAM after successfully loading weights into GPU
+        self._prefetched_weights = None
+        gc.collect()
+
+    def prefetch(self) -> None:
+        model_loader = get_model_loader(self.load_config)
+        self._prefetched_weights = model_loader.prefetch_weights(self.get_model(), self.model_config)
+        #print(next(iter(self._prefetched_weights.values())).device)
+        #print(all(t.device.type == "cpu" for t in self._prefetched_weights.values()))
+        total_bytes = sum(t.numel() * t.element_size() for t in self._prefetched_weights.values())
+        logger.info(
+            "Prefetched %.2f GiB of weights into CPU RAM.",
+            total_bytes / (1024 ** 3),
+        )
 
     def save_tensorized_model(
         self,

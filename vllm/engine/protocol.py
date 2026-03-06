@@ -138,6 +138,11 @@ class EngineClient(ABC):
         ...
 
     @abstractmethod
+    async def prefetch(self) -> None:
+        """Prefetch weights from disk to CPU RAM"""
+        ...
+
+    @abstractmethod
     async def add_lora(self, lora_request: LoRARequest) -> bool:
         """Load a new LoRA adapter into the engine for future requests."""
         ...

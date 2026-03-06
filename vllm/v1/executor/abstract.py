@@ -334,6 +334,20 @@ class Executor(ABC):
         if not self.sleeping_tags:
             self.is_sleeping = False
 
+    def prefetch(self):
+        if not self.is_sleeping:
+            logger.warning("Executor is not sleeping. Cannot prefetch.")
+            return
+        # TODO: add case if sleep not level=2. Only L2 can prefetch!
+        time_before_prefetch = time.perf_counter()
+        self.collective_rpc("prefetch")
+        time_after_prefetch = time.perf_counter()
+        logger.info(
+            "It took %.6f seconds to prefetch weights into CPU RAM.",
+            time_after_prefetch - time_before_prefetch,
+        )
+
+
     def reinitialize_distributed(
         self, reconfig_request: ReconfigureDistributedRequest
     ) -> None:

@@ -522,6 +522,9 @@ class EngineCore:
     def is_sleeping(self) -> bool:
         return self.model_executor.is_sleeping
 
+    def prefetch(self):
+        self.model_executor.prefetch()
+
     def execute_dummy_batch(self):
         self.model_executor.execute_dummy_batch()
 
