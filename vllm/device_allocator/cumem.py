@@ -198,7 +198,7 @@ class CuMemAllocator:
         )
         return data.handle
 
-    def sleep(self, offload_tags: tuple[str, ...] | str | None = None) -> None:
+    def sleep(self, offload_tags: tuple[str, ...] | str | None = None, cpu_backup_valid: bool = False) -> None:
         """
         Put the allocator in sleep mode.
         All data in the memory allocation with the specified tag will be
@@ -207,8 +207,6 @@ class CuMemAllocator:
         :param offload_tags: The tags of the memory allocation that will be
             offloaded. The rest of the memory allocation will be discarded.
         """
-        #print("offload_tags:")
-        #print(offload_tags)
         if offload_tags is None:
             # by default, allocated tensors are offloaded
             # when the allocator sleeps
@@ -222,14 +220,9 @@ class CuMemAllocator:
         backup_bytes = 0
 
         for ptr, data in self.pointer_to_data.items():
-            #print("ptr: " + str(ptr))
-            #print("data: " + str(data))
             handle = data.handle
-            #print("handle: " + str(handle))
             total_bytes += handle[1]
-            #print("total_bytes: " + str(total_bytes))
-            if data.tag in offload_tags:
-                #print("data tag: " + str(data.tag))
+            if data.tag in offload_tags and not cpu_backup_valid:
                 backup_bytes += handle[1]
                 size_in_bytes = handle[1]
                 cpu_backup_tensor = torch.empty(
@@ -242,7 +235,6 @@ class CuMemAllocator:
                 libcudart.cudaMemcpy(cpu_ptr, ptr, size_in_bytes)
                 data.cpu_backup_tensor = cpu_backup_tensor
             unmap_and_release(handle)
-            #print("****************************************************************")
 
         logger.info(
             "CuMemAllocator: sleep freed %.2f GiB memory in total, of which "
@@ -256,7 +248,7 @@ class CuMemAllocator:
         gc.collect()
         torch.cuda.empty_cache()
 
-    def wake_up(self, tags: list[str] | None = None) -> None:
+    def wake_up(self, tags: list[str] | None = None, persistent: bool = False) -> None:
         """
         Wake up the allocator from sleep mode.
         All data that is previously offloaded will be loaded back to GPU
@@ -266,23 +258,20 @@ class CuMemAllocator:
             back to GPU memory. If None, all memory allocation will be loaded
             back to GPU memory.
         """
-        #print("tags: " + str(tags))
         for ptr, data in self.pointer_to_data.items():
             if tags is None or data.tag in tags:
-                #print("enter 1")
                 handle = data.handle
                 create_and_map(handle)
                 if data.cpu_backup_tensor is not None:
-                    #print("enter 2")
                     cpu_backup_tensor = data.cpu_backup_tensor
                     if cpu_backup_tensor is not None:
-                        #print("enter 3")
                         size_in_bytes = (
                             cpu_backup_tensor.numel() * cpu_backup_tensor.element_size()
                         )
                         cpu_ptr = cpu_backup_tensor.data_ptr()
                         libcudart.cudaMemcpy(ptr, cpu_ptr, size_in_bytes)
-                        data.cpu_backup_tensor = None
+                        if not persistent:
+                            data.cpu_backup_tensor = None
 
     @contextmanager
     def use_memory_pool(self, tag: str | None = None):

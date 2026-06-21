@@ -176,6 +176,8 @@ if TYPE_CHECKING:
     from vllm.model_executor.model_loader.tensorizer import TensorizerConfig
     from vllm.v1.core.sched.output import GrammarOutput, SchedulerOutput
 
+from vllm.model_executor.model_loader.bitsandbytes_loader import BitsAndBytesModelLoader
+
 logger = init_logger(__name__)
 
 AttnMetadataDict: TypeAlias = dict[str, AttentionMetadata]
@@ -3770,8 +3772,7 @@ class GPUModelRunner(
                     time_after_prefetch - time_before_reload,
         )
         # free RAM after successfully loading weights into GPU
-        self._prefetched_weights = None
-        gc.collect()
+        self.clear_prefetched_weights()
 
     def prefetch(self) -> None:
         model_loader = get_model_loader(self.load_config)
@@ -3783,6 +3784,13 @@ class GPUModelRunner(
             "Prefetched %.2f GiB of weights into CPU RAM.",
             total_bytes / (1024 ** 3),
         )
+
+    def clear_prefetched_weights(self) -> None:
+        self._prefetched_weights = None
+        gc.collect()
+
+    def is_prefetched(self) -> bool:
+        return self._prefetched_weights is not None
 
     def save_tensorized_model(
         self,

@@ -1,0 +1,10 @@
+FROM vllm/vllm-openai:v0.13.0
+
+# Enable dev mode permanently in this image
+ENV VLLM_SERVER_DEV_MODE=1
+
+# Fix CUDA Error 803 (remove CUDA compat override)
+#RUN rm -f /etc/ld.so.conf.d/*cuda-compat*.conf || true && ldconfig
+
+# Overlay modified Python package
+COPY vllm /usr/local/lib/python3.12/dist-packages/vllm

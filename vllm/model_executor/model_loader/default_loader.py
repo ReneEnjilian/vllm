@@ -327,6 +327,9 @@ class DefaultModelLoader(BaseModelLoader):
         prefetched = {}
         for name, w in self.get_all_weights(model_config, model):
             # w is CPU already, but ensure contiguous + pin (pin_memory makes a copy)
-            w = w.contiguous().pin_memory()
+            if not w.is_contiguous():
+                w = w.contiguous()
+            if not w.is_pinned():
+                w = w.pin_memory()
             prefetched[name] = w
         return prefetched

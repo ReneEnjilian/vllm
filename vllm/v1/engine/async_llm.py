@@ -751,8 +751,8 @@ class AsyncLLM(EngineClient):
         if self.logger_manager is not None:
             self.logger_manager.record_sleep_state(1, level)
 
-    async def wake_up(self, tags: list[str] | None = None) -> None:
-        await self.engine_core.wake_up_async(tags)
+    async def wake_up(self, tags: list[str] | None = None, persistent: bool = False) -> None:
+        await self.engine_core.wake_up_async(tags, persistent)
 
         if self.logger_manager is not None:
             self.logger_manager.record_sleep_state(0, 0)
@@ -763,6 +763,9 @@ class AsyncLLM(EngineClient):
     async def prefetch(self) -> None:
         await self.engine_core.prefetch_async()
         # TODO: maybe add here check for sleep via self.logger_manager
+
+    async def evict(self) -> None:
+        await self.engine_core.evict_async()
 
     async def add_lora(self, lora_request: LoRARequest) -> bool:
         """Load a new LoRA adapter into the engine for future requests."""

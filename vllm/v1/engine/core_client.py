@@ -218,13 +218,16 @@ class EngineCoreClient(ABC):
     async def sleep_async(self, level: int = 1) -> None:
         raise NotImplementedError
 
-    async def wake_up_async(self, tags: list[str] | None = None) -> None:
+    async def wake_up_async(self, tags: list[str] | None = None, persistent: bool = False) -> None:
         raise NotImplementedError
 
     async def is_sleeping_async(self) -> bool:
         raise NotImplementedError
 
     async def prefetch_async(self) -> None:
+        raise NotImplementedError
+
+    async def evict_async(self) -> None:
         raise NotImplementedError
 
     async def abort_requests_async(self, request_ids: list[str]) -> None:
@@ -980,14 +983,17 @@ class AsyncMPClient(MPClient):
     async def sleep_async(self, level: int = 1) -> None:
         await self.call_utility_async("sleep", level)
 
-    async def wake_up_async(self, tags: list[str] | None = None) -> None:
-        await self.call_utility_async("wake_up", tags)
+    async def wake_up_async(self, tags: list[str] | None = None, persistent: bool = False) -> None:
+        await self.call_utility_async("wake_up", tags, persistent)
 
     async def is_sleeping_async(self) -> bool:
         return await self.call_utility_async("is_sleeping")
 
     async def prefetch_async(self) -> None:
         await self.call_utility_async("prefetch")
+
+    async def evict_async(self) -> None:
+        await self.call_utility_async("evict")
 
     async def execute_dummy_batch_async(self) -> None:
         await self.call_utility_async("execute_dummy_batch")

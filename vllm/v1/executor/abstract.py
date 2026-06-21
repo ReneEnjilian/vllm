@@ -307,7 +307,7 @@ class Executor(ABC):
             "It took %.6f seconds to fall asleep.", time_after_sleep - time_before_sleep
         )
 
-    def wake_up(self, tags: list[str] | None = None):
+    def wake_up(self, tags: list[str] | None = None, persistent: bool = False):
         if not self.is_sleeping:
             logger.warning("Executor is not sleeping.")
             return
@@ -318,8 +318,9 @@ class Executor(ABC):
                         "Tag %s is not in sleeping tags %s", tag, self.sleeping_tags
                     )
                     return
+        print("persistent is: " + str(persistent))
         time_before_wakeup = time.perf_counter()
-        self.collective_rpc("wake_up", kwargs=dict(tags=tags))
+        self.collective_rpc("wake_up", kwargs=dict(tags=tags, persistent=persistent))
         time_after_wakeup = time.perf_counter()
         logger.info(
             "It took %.6f seconds to wake up tags %s.",
@@ -347,6 +348,17 @@ class Executor(ABC):
             time_after_prefetch - time_before_prefetch,
         )
 
+    def evict(self):
+        #if not self.is_sleeping:
+        #    logger.warning("Executor is not sleeping. Cannot evict.")
+        #    return
+        time_before_evict = time.perf_counter()
+        self.collective_rpc("evict")
+        time_after_evict = time.perf_counter()
+        logger.info(
+            "It took %.6f seconds to evict weights from CPU RAM.",
+            time_after_evict - time_before_evict,
+        )
 
     def reinitialize_distributed(
         self, reconfig_request: ReconfigureDistributedRequest

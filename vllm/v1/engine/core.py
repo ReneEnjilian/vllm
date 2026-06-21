@@ -516,14 +516,17 @@ class EngineCore:
     def sleep(self, level: int = 1):
         self.model_executor.sleep(level)
 
-    def wake_up(self, tags: list[str] | None = None):
-        self.model_executor.wake_up(tags)
+    def wake_up(self, tags: list[str] | None = None, persistent: bool = False):
+        self.model_executor.wake_up(tags, persistent)
 
     def is_sleeping(self) -> bool:
         return self.model_executor.is_sleeping
 
     def prefetch(self):
         self.model_executor.prefetch()
+
+    def evict(self):
+        self.model_executor.evict()
 
     def execute_dummy_batch(self):
         self.model_executor.execute_dummy_batch()

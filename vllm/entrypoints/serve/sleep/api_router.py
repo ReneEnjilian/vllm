@@ -35,8 +35,11 @@ async def wake_up(raw_request: Request):
     if tags == []:
         # set to None to wake up all tags if no tags are provided
         tags = None
-    logger.info("wake up the engine with tags: %s", tags)
-    await engine_client(raw_request).wake_up(tags)
+
+    persistent = raw_request.query_params.get("persistent", "false").lower() == "true"
+    logger.info("wake up the engine with tags: %s, persistent: %s", tags, persistent)
+    #logger.info("wake up the engine with tags: %s", tags)
+    await engine_client(raw_request).wake_up(tags, persistent)
     # FIXME: in v0 with frontend multiprocessing, the wake-up command
     # is sent but does not finish yet when we return a response.
     return Response(status_code=200)

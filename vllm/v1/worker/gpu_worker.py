@@ -93,6 +93,9 @@ class Worker(WorkerBase):
         # Buffers saved before sleep
         self._sleep_saved_buffers: dict[str, torch.Tensor] = {}
 
+        # Remember if weights copied from L1
+        self._cpu_backup_valid: bool = False
+
         # Torch/CUDA profiler. Enabled and configured through profiler_config.
         self.profiler: Any | None = None
         profiler_config = vllm_config.profiler_config
@@ -117,14 +120,18 @@ class Worker(WorkerBase):
         free_bytes_before_sleep = torch.cuda.mem_get_info()[0]
 
         # Save the buffers before level 2 sleep
-        if level == 2:
-            model = self.model_runner.model
-            self._sleep_saved_buffers = {
-                name: buffer.cpu().clone() for name, buffer in model.named_buffers()
-            }
+        #if level == 2:
+        model = self.model_runner.model
+        self._sleep_saved_buffers = {
+            name: buffer.cpu().clone() for name, buffer in model.named_buffers()
+        }
+        total_bytes = sum(t.numel() * t.element_size() for t in self._sleep_saved_buffers.values())
+        logger.info("Saved buffers occupy %.2f GiB in CPU RAM.", total_bytes / (1024 ** 3))
 
         allocator = CuMemAllocator.get_instance()
-        allocator.sleep(offload_tags=("weights",) if level == 1 else tuple())
+        allocator.sleep(offload_tags=("weights",) if level == 1 else tuple(), cpu_backup_valid=self._cpu_backup_valid)
+
+        self._cpu_backup_valid = True
         free_bytes_after_sleep, total = torch.cuda.mem_get_info()
         freed_bytes = free_bytes_after_sleep - free_bytes_before_sleep
         used_bytes = total - free_bytes_after_sleep
@@ -135,12 +142,13 @@ class Worker(WorkerBase):
             used_bytes / GiB_bytes,
         )
 
-    def wake_up(self, tags: list[str] | None = None) -> None:
+    def wake_up(self, tags: list[str] | None = None, persistent: bool = False) -> None:
         from vllm.device_allocator.cumem import CuMemAllocator
-
+        #print("persistent is: " + str(persistent))
         allocator = CuMemAllocator.get_instance()
-        allocator.wake_up(tags)
+        allocator.wake_up(tags, persistent)
 
+        self._cpu_backup_valid = persistent
         # Restore the buffers after level 2 sleep
         if len(self._sleep_saved_buffers):
             model = self.model_runner.model
@@ -161,6 +169,29 @@ class Worker(WorkerBase):
 
     def prefetch(self):
         self.model_runner.prefetch()
+
+    def evict(self) -> None:
+        from vllm.device_allocator.cumem import CuMemAllocator
+
+        prefetched = self.model_runner.is_prefetched()
+        if prefetched:
+            self.model_runner.clear_prefetched_weights()
+            logger.info("Evicted model weights from CPU RAM. Previously prefetched (L2).")
+        else:
+            # L1 sleep mode
+            allocator = CuMemAllocator.get_instance()
+            for ptr, data in allocator.pointer_to_data.items():
+                if data.tag == "weights" and data.cpu_backup_tensor is not None:
+                    data.cpu_backup_tensor = None
+            gc.collect()
+            self._cpu_backup_valid = False
+            logger.info("Evicted model weights from CPU RAM. Previously in L1 sleep mode.")
+            count = sum(
+                1 for _, data in allocator.pointer_to_data.items()
+                if data.tag == "weights" and data.cpu_backup_tensor is not None
+            )
+            #print("weight CPU backups:", count)
+
 
     def _maybe_get_memory_pool_context(self, tag: str) -> AbstractContextManager:
         if self.vllm_config.model_config.enable_sleep_mode:

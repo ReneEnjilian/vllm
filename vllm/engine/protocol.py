@@ -128,7 +128,7 @@ class EngineClient(ABC):
         ...
 
     @abstractmethod
-    async def wake_up(self, tags: list[str] | None = None) -> None:
+    async def wake_up(self, tags: list[str] | None = None, persistent: bool = False) -> None:
         """Wake up the engine"""
         ...
 
@@ -140,6 +140,11 @@ class EngineClient(ABC):
     @abstractmethod
     async def prefetch(self) -> None:
         """Prefetch weights from disk to CPU RAM"""
+        ...
+
+    @abstractmethod
+    async def evict(self) -> None:
+        """Evicts model weights from CPU RAM to disk"""
         ...
 
     @abstractmethod

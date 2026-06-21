@@ -820,3 +820,7 @@ class BitsAndBytesModelLoader(BaseModelLoader):
 
     def download_model(self, model_config: ModelConfig) -> None:
         self._prepare_weights(model_config.model, model_config.revision)
+
+    def prefetch_weights(self, model: nn.Module, model_config: ModelConfig) -> dict[str, torch.Tensor]:
+        """Prefetch weights into CPU RAM"""
+        pass
